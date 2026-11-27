@@ -1,0 +1,729 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+// LAB 12 — Evently: three screens, AuthCubit, BlocConsumer, CartBloc.
+// Demo account: student@narxoz.kz / 123456 (no backend authentication).
+void main() => runApp(const EventlyApp());
+
+const _purple = Color(0xFF7548C5);
+const _ink = Color(0xFF242039);
+const _background = Color(0xFFF8F6FC);
+
+class Product extends Equatable {
+  const Product({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.price,
+    required this.icon,
+  });
+
+  final int id;
+  final String name;
+  final String category;
+  final String description;
+  final double price;
+  final IconData icon;
+
+  @override
+  List<Object?> get props => [id, name, category, description, price];
+}
+
+// In Evently, a Product is a bookable event service (demo data).
+const List<Product> services = [
+  Product(
+    id: 1,
+    name: 'Ведущий мероприятий',
+    category: 'Ведущие',
+    description: 'Профессиональное ведение свадеб, корпоративов и форумов.',
+    price: 85000,
+    icon: Icons.mic_rounded,
+  ),
+  Product(
+    id: 2,
+    name: 'Модель / промо',
+    category: 'Модели',
+    description: 'Модель для презентаций брендов и рекламных съёмок.',
+    price: 35000,
+    icon: Icons.auto_awesome_rounded,
+  ),
+  Product(
+    id: 3,
+    name: 'Хостес на событие',
+    category: 'Хостес',
+    description: 'Встреча гостей, регистрация и сопровождение.',
+    price: 25000,
+    icon: Icons.badge_outlined,
+  ),
+  Product(
+    id: 4,
+    name: 'Event-фотограф',
+    category: 'Фото и видео',
+    description: 'Репортажная фотосъёмка вашего мероприятия.',
+    price: 60000,
+    icon: Icons.photo_camera_outlined,
+  ),
+  Product(
+    id: 5,
+    name: 'DJ / музыкальный сет',
+    category: 'Музыка',
+    description: 'Музыкальное сопровождение и подбор плейлиста.',
+    price: 75000,
+    icon: Icons.headphones_rounded,
+  ),
+  Product(
+    id: 6,
+    name: 'Event-координатор',
+    category: 'Организация',
+    description: 'Контроль тайминга, подрядчиков и площадки.',
+    price: 95000,
+    icon: Icons.event_available_outlined,
+  ),
+];
+
+// 1) CUBIT: immutable Equatable states.
+abstract class AuthState extends Equatable {
+  const AuthState();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class AuthInitial extends AuthState {
+  const AuthInitial();
+}
+
+class AuthLoading extends AuthState {
+  const AuthLoading();
+}
+
+class AuthSuccess extends AuthState {
+  const AuthSuccess({required this.username, required this.email});
+  final String username;
+  final String email;
+
+  @override
+  List<Object?> get props => [username, email];
+}
+
+class AuthError extends AuthState {
+  const AuthError(this.message);
+  final String message;
+
+  @override
+  List<Object?> get props => [message];
+}
+
+class AuthCubit extends Cubit<AuthState> {
+  AuthCubit() : super(const AuthInitial());
+
+  Future<void> login(String email, String password) async {
+    if (state is AuthLoading) return;
+    emit(const AuthLoading());
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (isClosed) return;
+
+    if (email.trim().toLowerCase() == 'student@narxoz.kz' &&
+        password == '123456') {
+      emit(const AuthSuccess(
+        username: 'Narxoz Student',
+        email: 'student@narxoz.kz',
+      ));
+    } else {
+      emit(const AuthError('Неверный email или пароль. Попробуйте снова.'));
+    }
+  }
+}
+
+// 2) BLOC: events -> immutable CartState.
+abstract class CartEvent extends Equatable {
+  const CartEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class AddProductEvent extends CartEvent {
+  const AddProductEvent(this.product);
+  final Product product;
+
+  @override
+  List<Object?> get props => [product];
+}
+
+class RemoveProductEvent extends CartEvent {
+  const RemoveProductEvent(this.productId);
+  final int productId;
+
+  @override
+  List<Object?> get props => [productId];
+}
+
+class ClearCartEvent extends CartEvent {
+  const ClearCartEvent();
+}
+
+class CartLine extends Equatable {
+  const CartLine({required this.product, required this.quantity});
+  final Product product;
+  final int quantity;
+
+  CartLine copyWith({int? quantity}) =>
+      CartLine(product: product, quantity: quantity ?? this.quantity);
+
+  @override
+  List<Object?> get props => [product, quantity];
+}
+
+class CartState extends Equatable {
+  const CartState({
+    required this.items,
+    required this.totalPrice,
+    required this.count,
+  });
+
+  final List<CartLine> items;
+  final double totalPrice;
+  final int count;
+
+  factory CartState.fromItems(List<CartLine> source) {
+    final immutable = List<CartLine>.unmodifiable(source);
+    double total = 0;
+    int quantity = 0;
+    for (final line in immutable) {
+      total += line.product.price * line.quantity;
+      quantity += line.quantity;
+    }
+    return CartState(items: immutable, totalPrice: total, count: quantity);
+  }
+
+  @override
+  List<Object?> get props => [items, totalPrice, count];
+}
+
+class CartBloc extends Bloc<CartEvent, CartState> {
+  CartBloc() : super(CartState.fromItems(const [])) {
+    on<AddProductEvent>((event, emit) {
+      final updated = List<CartLine>.from(state.items);
+      final index = updated.indexWhere((line) => line.product.id == event.product.id);
+      if (index == -1) {
+        updated.add(CartLine(product: event.product, quantity: 1));
+      } else {
+        updated[index] = updated[index].copyWith(
+          quantity: updated[index].quantity + 1,
+        );
+      }
+      emit(CartState.fromItems(updated));
+    });
+
+    on<RemoveProductEvent>((event, emit) {
+      final updated = List<CartLine>.from(state.items);
+      final index = updated.indexWhere((line) => line.product.id == event.productId);
+      if (index == -1) return;
+      if (updated[index].quantity > 1) {
+        updated[index] = updated[index].copyWith(
+          quantity: updated[index].quantity - 1,
+        );
+      } else {
+        updated.removeAt(index);
+      }
+      emit(CartState.fromItems(updated));
+    });
+
+    on<ClearCartEvent>((event, emit) => emit(CartState.fromItems(const [])));
+  }
+}
+
+class EventlyApp extends StatelessWidget {
+  const EventlyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Both providers are ABOVE Navigator: every route shares the SAME CartBloc.
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
+        BlocProvider<CartBloc>(create: (_) => CartBloc()),
+      ],
+      child: MaterialApp(
+        title: 'Evently · Lab 12',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          scaffoldBackgroundColor: _background,
+          colorScheme: ColorScheme.fromSeed(seedColor: _purple),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: _background,
+            foregroundColor: _ink,
+            centerTitle: false,
+            elevation: 0,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+          ),
+        ),
+        home: const LoginScreen(),
+      ),
+    );
+  }
+}
+
+// SCREEN 1 — BlocConsumer uses listener for side effects only.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _email = TextEditingController(text: 'student@narxoz.kz');
+  final _password = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      context.read<AuthCubit>().login(_email.text, _password.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: BlocConsumer<AuthCubit, AuthState>(
+                listener: (context, state) {
+                  if (state is AuthError) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(state.message),
+                        backgroundColor: Colors.red.shade700,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  } else if (state is AuthSuccess) {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CatalogScreen(),
+                      ),
+                    );
+                  }
+                },
+                builder: (context, state) {
+                  final loading = state is AuthLoading;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        width: 70,
+                        height: 70,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _purple.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: const Icon(Icons.auto_awesome, size: 35, color: _purple),
+                      ),
+                      const SizedBox(height: 28),
+                      const Text('EVENTLY', style: TextStyle(
+                        fontSize: 15, letterSpacing: 4, color: _purple,
+                        fontWeight: FontWeight.w800,
+                      )),
+                      const SizedBox(height: 10),
+                      const Text('Твой ивент начинается здесь', style: TextStyle(
+                        fontSize: 30, fontWeight: FontWeight.bold, color: _ink,
+                      )),
+                      const SizedBox(height: 8),
+                      const Text('Войди как заказчик и найди исполнителя для события.',
+                          style: TextStyle(color: Colors.black54, height: 1.5)),
+                      const SizedBox(height: 30),
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              enabled: !loading,
+                              decoration: const InputDecoration(
+                                labelText: 'Email', prefixIcon: Icon(Icons.email_outlined),
+                              ),
+                              validator: (value) => (value == null || !value.contains('@'))
+                                  ? 'Введите корректный email' : null,
+                            ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _password,
+                              enabled: !loading,
+                              obscureText: _obscure,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                labelText: 'Пароль',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(() => _obscure = !_obscure),
+                                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                                ),
+                              ),
+                              validator: (value) => (value == null || value.isEmpty)
+                                  ? 'Введите пароль' : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: loading ? null : _submit,
+                          style: FilledButton.styleFrom(backgroundColor: _purple),
+                          child: loading
+                              ? const SizedBox(
+                            height: 23, width: 23,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                              : const Text('Войти в Evently', style: TextStyle(fontSize: 16)),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('Демо-доступ: student@narxoz.kz / 123456',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// SCREEN 2 — list of bookable services + live Cart badge.
+class CatalogScreen extends StatefulWidget {
+  const CatalogScreen({super.key});
+
+  @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  String _category = 'Все';
+  static const _categories = [
+    'Все', 'Ведущие', 'Модели', 'Хостес', 'Фото и видео', 'Музыка', 'Организация',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _category == 'Все'
+        ? services
+        : services.where((p) => p.category == _category).toList();
+    final auth = context.read<AuthCubit>().state;
+    final username = auth is AuthSuccess ? auth.username : 'Guest';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Evently', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          BlocBuilder<CartBloc, CartState>(
+            builder: (context, cart) {
+              return IconButton(
+                tooltip: 'Открыть заказ',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const CartScreen()),
+                ),
+                icon: Badge(
+                  isLabelVisible: cart.count > 0,
+                  label: Text('${cart.count}'),
+                  child: const Icon(Icons.shopping_bag_outlined, size: 28),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            children: [
+              Text('С возвращением, $username 👋',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              const Text('Выбирай услуги и собирай команду для своего события.',
+                  style: TextStyle(color: Colors.black54)),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7548C5), Color(0xFFAF70DD)],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.celebration, color: Colors.white, size: 46),
+                    SizedBox(width: 16),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Собери идеальное событие',
+                            style: TextStyle(color: Colors.white, fontSize: 19,
+                                fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text('Ведущие • Модели • Хостес • Фото • DJ',
+                            style: TextStyle(color: Colors.white)),
+                      ],
+                    )),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 7),
+                  itemBuilder: (context, index) {
+                    final value = _categories[index];
+                    return ChoiceChip(
+                      label: Text(value),
+                      selected: value == _category,
+                      onSelected: (_) => setState(() => _category = value),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...result.map((product) => _ServiceCard(product: product)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.product});
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 62, height: 62,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                color: _purple.withOpacity(0.1),
+              ),
+              child: Icon(product.icon, color: _purple, size: 30),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(product.category, style: const TextStyle(
+                    color: _purple, fontSize: 12, fontWeight: FontWeight.w700,
+                  )),
+                  const SizedBox(height: 3),
+                  Text(product.name, style: const TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 16,
+                  )),
+                  const SizedBox(height: 3),
+                  Text(product.description, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Text('${_price(product.price)} ₸', style: const TextStyle(
+                    fontWeight: FontWeight.w800, fontSize: 17, color: _ink,
+                  )),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filled(
+              tooltip: 'Добавить в заказ',
+              style: IconButton.styleFrom(backgroundColor: _purple),
+              onPressed: () {
+                context.read<CartBloc>().add(AddProductEvent(product));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text('${product.name} добавлен в заказ'),
+                  duration: const Duration(milliseconds: 800),
+                ));
+              },
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// SCREEN 3 — CartBloc is shared across route transitions, counts remain live.
+class CartScreen extends StatelessWidget {
+  const CartScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Мой заказ'),
+        actions: [
+          BlocBuilder<CartBloc, CartState>(builder: (context, state) {
+            return TextButton.icon(
+              onPressed: state.items.isEmpty
+                  ? null
+                  : () => context.read<CartBloc>().add(const ClearCartEvent()),
+              icon: const Icon(Icons.delete_sweep_outlined),
+              label: const Text('Очистить'),
+            );
+          }),
+        ],
+      ),
+      body: BlocBuilder<CartBloc, CartState>(
+        builder: (context, state) {
+          if (state.items.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.shopping_bag_outlined, size: 80, color: Colors.black26),
+                  SizedBox(height: 14),
+                  Text('Корзина пока пуста', style: TextStyle(
+                    fontSize: 19, fontWeight: FontWeight.bold,
+                  )),
+                  SizedBox(height: 6),
+                  Text('Вернись в каталог и добавь исполнителей.'),
+                ],
+              ),
+            );
+          }
+
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 780),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: state.items.length,
+                      itemBuilder: (context, index) {
+                        final line = state.items[index];
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: _purple.withOpacity(0.12),
+                              child: Icon(line.product.icon, color: _purple),
+                            ),
+                            title: Text(line.product.name,
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text(
+                              '${_price(line.product.price)} ₸ × ${line.quantity} = '
+                                  '${_price(line.product.price * line.quantity)} ₸',
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Удалить одну услугу',
+                              onPressed: () => context.read<CartBloc>().add(
+                                RemoveProductEvent(line.product.id),
+                              ),
+                              icon: const Icon(Icons.remove_circle_outline,
+                                  color: Colors.redAccent),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Выбрано услуг: ${state.count}',
+                                  style: const TextStyle(fontSize: 16)),
+                              Text('${_price(state.totalPrice)} ₸',
+                                  style: const TextStyle(
+                                    fontSize: 24, fontWeight: FontWeight.w800,
+                                    color: _purple,
+                                  )),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Text('Демо-заказ: оплата и бронирование не выполняются.',
+                              style: TextStyle(color: Colors.black45, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+String _price(double value) {
+  final s = value.toStringAsFixed(0);
+  return s.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+        (_) => ' ',
+  );
+}
