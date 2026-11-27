@@ -1,0 +1,642 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:shared_preferences/shared_preferences.dart';
+
+// LAB 13 — Evently: image_picker + dynamic permissions + geolocator.
+// Offline photo diary: photos copied to persistent documents directory;
+// metadata serialized to JSON in SharedPreferences.
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const EventlyDiaryApp());
+}
+
+const _purple = Color(0xFF7049C6);
+const _background = Color(0xFFF8F6FC);
+const _diaryKey = 'evently_diary_entries_v1';
+
+class DiaryEntry {
+  const DiaryEntry({
+    required this.id,
+    required this.imagePath,
+    required this.caption,
+    required this.timestamp,
+    required this.latitude,
+    required this.longitude,
+    required this.altitude,
+    required this.accuracy,
+  });
+
+  final String id;
+  final String imagePath;
+  final String caption;
+  final DateTime timestamp;
+  final double latitude;
+  final double longitude;
+  final double altitude;
+  final double accuracy;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'imagePath': imagePath,
+    'caption': caption,
+    'timestamp': timestamp.toIso8601String(),
+    'latitude': latitude,
+    'longitude': longitude,
+    'altitude': altitude,
+    'accuracy': accuracy,
+  };
+
+  factory DiaryEntry.fromJson(Map<String, dynamic> json) => DiaryEntry(
+    id: json['id'] as String? ?? '',
+    imagePath: json['imagePath'] as String? ?? '',
+    caption: json['caption'] as String? ?? '',
+    timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+    latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+    longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+    altitude: (json['altitude'] as num?)?.toDouble() ?? 0,
+    accuracy: (json['accuracy'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+class EventlyDiaryApp extends StatelessWidget {
+  const EventlyDiaryApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Evently · Photo Diary',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: _background,
+      colorScheme: ColorScheme.fromSeed(seedColor: _purple),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _background,
+        centerTitle: false,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+      ),
+    ),
+    home: const PhotoDiaryScreen(),
+  );
+}
+
+class PhotoDiaryScreen extends StatefulWidget {
+  const PhotoDiaryScreen({super.key});
+
+  @override
+  State<PhotoDiaryScreen> createState() => _PhotoDiaryScreenState();
+}
+
+class _PhotoDiaryScreenState extends State<PhotoDiaryScreen> {
+  final _picker = ImagePicker();
+  final _captionController = TextEditingController();
+
+  XFile? _selectedPhoto;
+  Position? _position;
+  DateTime? _photoTime;
+  List<DiaryEntry> _entries = [];
+  bool _loadingEntries = true;
+  bool _photoBusy = false;
+  bool _gpsBusy = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEntries();
+    _recoverLostData();
+  }
+
+  @override
+  void dispose() {
+    _captionController.dispose();
+    super.dispose();
+  }
+
+  void _message(String text, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: error ? Colors.red.shade700 : null,
+      ),
+    );
+  }
+
+  Future<void> _loadEntries() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_diaryKey) ?? '[]';
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final entries = decoded
+          .map((item) => DiaryEntry.fromJson(
+        Map<String, dynamic>.from(item as Map),
+      ))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _entries = entries;
+        _loadingEntries = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingEntries = false);
+      _message('Не удалось прочитать сохранённый дневник.', error: true);
+    }
+  }
+
+  // Android may kill the app while the external camera/gallery is open.
+  Future<void> _recoverLostData() async {
+    try {
+      final response = await _picker.retrieveLostData();
+      if (response.isEmpty || !mounted) return;
+      if (response.files != null && response.files!.isNotEmpty) {
+        setState(() {
+          _selectedPhoto = response.files!.first;
+          _photoTime = DateTime.now();
+        });
+      }
+    } catch (_) {
+      // A recovery failure must not prevent the app from starting.
+    }
+  }
+
+  Future<void> _requestCameraAndPick() async {
+    final status = await ph.Permission.camera.request();
+    if (!mounted) return;
+    if (!status.isGranted) {
+      if (status.isPermanentlyDenied || status.isRestricted) {
+        await _showAppSettingsDialog(
+          'Доступ к камере запрещён. Разрешите его в настройках приложения.',
+        );
+      } else {
+        _message('Для съёмки разрешите доступ к камере.', error: true);
+      }
+      return;
+    }
+    await _pickPhoto(ImageSource.camera);
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_photoBusy) return;
+    setState(() => _photoBusy = true);
+    try {
+      final image = await _picker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1080,
+      );
+      if (!mounted) return;
+      if (image != null) {
+        setState(() {
+          _selectedPhoto = image;
+          _photoTime = DateTime.now();
+        });
+        _message('Фото выбрано. Теперь получи GPS и сохрани запись.');
+      }
+    } catch (error) {
+      _message('Не удалось открыть камеру/галерею: $error', error: true);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _showAppSettingsDialog(String explanation) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Нужен доступ'),
+        content: Text(explanation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              ph.openAppSettings();
+            },
+            child: const Text('Открыть настройки'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showLocationServicesDialog() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('GPS выключен'),
+        content: const Text(
+          'Включите службы геолокации на устройстве, чтобы получить координаты.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Позже'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              Geolocator.openLocationSettings();
+            },
+            child: const Text('Настройки GPS'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _fetchGPS() async {
+    if (_gpsBusy) return;
+    setState(() => _gpsBusy = true);
+    try {
+      // 1. Location services can be off even when app permission is granted.
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!mounted) return;
+      if (!enabled) {
+        await _showLocationServicesDialog();
+        return;
+      }
+
+      // 2. Runtime permission guard.
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+      if (permission == LocationPermission.denied) {
+        _message('Доступ к геолокации не предоставлен.', error: true);
+        return;
+      }
+      if (permission == LocationPermission.deniedForever) {
+        await _showAppSettingsDialog(
+          'Геолокация запрещена навсегда. Разрешите её в настройках приложения.',
+        );
+        return;
+      }
+
+      // 3. Real device GPS (not hard-coded coordinates).
+      final location = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 25),
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _position = location);
+      _message('GPS получен с точностью ±${location.accuracy.toStringAsFixed(1)} м');
+    } catch (error) {
+      _message('Не удалось получить GPS: $error', error: true);
+    } finally {
+      if (mounted) setState(() => _gpsBusy = false);
+    }
+  }
+
+  Future<void> _saveEntry() async {
+    if (_saving) return;
+    final photo = _selectedPhoto;
+    final gps = _position;
+    final caption = _captionController.text.trim();
+    if (photo == null) {
+      _message('Сначала сделай или выбери фотографию.', error: true);
+      return;
+    }
+    if (gps == null) {
+      _message('Сначала нажми «Получить GPS».', error: true);
+      return;
+    }
+    if (caption.isEmpty) {
+      _message('Добавь подпись к фотографии.', error: true);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final folder = Directory(p.join(docs.path, 'evently_photos'));
+      await folder.create(recursive: true);
+      final now = DateTime.now();
+      final extension = p.extension(photo.path).toLowerCase();
+      final allowed = ['.jpg', '.jpeg', '.png', '.webp', '.heic'];
+      final safeExtension = allowed.contains(extension) ? extension : '.jpg';
+      final filePath = p.join(
+        folder.path,
+        'evently_${now.microsecondsSinceEpoch}$safeExtension',
+      );
+      // image_picker returns a temporary file. Copy it for cold-restart survival.
+      await File(photo.path).copy(filePath);
+
+      final entry = DiaryEntry(
+        id: now.microsecondsSinceEpoch.toString(),
+        imagePath: filePath,
+        caption: caption,
+        timestamp: _photoTime ?? now,
+        latitude: gps.latitude,
+        longitude: gps.longitude,
+        altitude: gps.altitude,
+        accuracy: gps.accuracy,
+      );
+      final updated = [entry, ..._entries];
+      final prefs = await SharedPreferences.getInstance();
+      final success = await prefs.setString(
+        _diaryKey,
+        jsonEncode(updated.map((item) => item.toJson()).toList()),
+      );
+      if (!success) throw StateError('SharedPreferences отказал в сохранении');
+      if (!mounted) return;
+      setState(() {
+        _entries = updated;
+        _selectedPhoto = null;
+        _position = null;
+        _photoTime = null;
+        _captionController.clear();
+      });
+      _message('Запись сохранена офлайн!');
+    } catch (error) {
+      _message('Ошибка сохранения: $error', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteEntry(DiaryEntry entry) async {
+    try {
+      final updated = _entries.where((item) => item.id != entry.id).toList();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _diaryKey,
+        jsonEncode(updated.map((item) => item.toJson()).toList()),
+      );
+      if (!mounted) return;
+      setState(() => _entries = updated);
+      final file = File(entry.imagePath);
+      if (await file.exists()) await file.delete();
+      _message('Запись удалена');
+    } catch (error) {
+      _message('Ошибка удаления: $error', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Evently Photo Diary',
+            style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 18),
+            child: Icon(Icons.location_on_outlined, color: _purple),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+            children: [
+              const Text('Моменты твоих мероприятий 📸',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 7),
+              const Text('Фото, место и история — всё сохранится на устройстве.',
+                  style: TextStyle(color: Colors.black54)),
+              const SizedBox(height: 18),
+              _buildPhotoPreview(),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: (_photoBusy || _saving) ? null : _requestCameraAndPick,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Камера'),
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: (_photoBusy || _saving)
+                        ? null : () => _pickPhoto(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Галерея'),
+                  )),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Card(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('📍 Местоположение',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 12),
+                      _info('Широта', _position == null
+                          ? '—' : '${_position!.latitude.toStringAsFixed(6)}°'),
+                      _info('Долгота', _position == null
+                          ? '—' : '${_position!.longitude.toStringAsFixed(6)}°'),
+                      _info('Высота', _position == null
+                          ? '—' : '${_position!.altitude.toStringAsFixed(1)} м'),
+                      _info('Точность', _position == null
+                          ? '—' : '± ${_position!.accuracy.toStringAsFixed(1)} м'),
+                      _info('Дата/время', _date(_photoTime ?? DateTime.now())),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _gpsBusy ? null : _fetchGPS,
+                          icon: _gpsBusy
+                              ? const SizedBox(width: 18, height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ))
+                              : const Icon(Icons.my_location_rounded),
+                          label: Text(_gpsBusy ? 'Поиск GPS...' : 'Получить GPS'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _captionController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Подпись к фотографии',
+                  hintText: 'Например: Подготовка мероприятия в Алматы',
+                  prefixIcon: Icon(Icons.edit_note_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 50,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _saveEntry,
+                  icon: _saving
+                      ? const SizedBox(height: 18, width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ))
+                      : const Icon(Icons.save_outlined),
+                  label: Text(_saving ? 'Сохранение...' : 'СОХРАНИТЬ В ДНЕВНИК'),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text('История событий (${_entries.length})',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              if (_loadingEntries)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_entries.isEmpty)
+                const Card(
+                  elevation: 0,
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Column(
+                      children: [
+                        Icon(Icons.photo_album_outlined, size: 52, color: _purple),
+                        SizedBox(height: 12),
+                        Text('Пока нет записей. Добавь первую!'),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _entries.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) => _diaryCard(_entries[index]),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoPreview() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        color: const Color(0xFFEAE5F5),
+        height: 235,
+        width: double.infinity,
+        child: _selectedPhoto == null
+            ? const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_a_photo_outlined, size: 56, color: _purple),
+            SizedBox(height: 10),
+            Text('Выбери фото или открой камеру'),
+          ],
+        )
+            : Image.file(
+          File(_selectedPhoto!.path),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const Center(
+            child: Text('Фото недоступно'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _diaryCard(DiaryEntry entry) {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(
+                File(entry.imagePath),
+                width: 88, height: 88, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 88, height: 88,
+                  alignment: Alignment.center,
+                  color: const Color(0xFFEAE5F5),
+                  child: const Icon(Icons.broken_image_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(entry.caption,
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const SizedBox(height: 5),
+                Text('${entry.latitude.toStringAsFixed(4)}°, '
+                    '${entry.longitude.toStringAsFixed(4)}°',
+                    style: const TextStyle(color: _purple, fontSize: 12)),
+                const SizedBox(height: 4),
+                Text('${_date(entry.timestamp)} · ±${entry.accuracy.toStringAsFixed(1)} м',
+                    style: const TextStyle(color: Colors.black45, fontSize: 11)),
+              ],
+            )),
+            IconButton(
+              tooltip: 'Удалить запись',
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              onPressed: () => _deleteEntry(entry),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _info(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Expanded(child: Text(label,
+            style: const TextStyle(color: Colors.black54))),
+        Flexible(child: Text(value, textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600))),
+      ],
+    ),
+  );
+}
+
+String _date(DateTime dateTime) {
+  final d = dateTime.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)} '
+      '${two(d.hour)}:${two(d.minute)}:${two(d.second)}';
+}
