@@ -1,0 +1,50 @@
+name: evently
+description: Каталог специалистов и оборудования для мероприятий.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  provider: ^6.1.5
+  http: ^1.5.0
+  shared_preferences: ^2.5.3
+  flutter_secure_storage: ^10.0.0
+  app_links: ^7.0.0
+  intl: ^0.20.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.7
+  flutter_launcher_icons: ^0.14.4
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Golos
+      fonts:
+        - asset: assets/fonts/Golos.ttf
+flutter_native_splash:
+  color: "#F6F5F0"
+  color_dark: "#191B16"
+  image: assets/splash.png
+  android_12:
+    image: assets/splash.png
+    color: "#F6F5F0"
+    color_dark: "#191B16"
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/icon.png
+  web:
+    generate: true
+    image_path: assets/icon.png
+    background_color: "#F6F5F0"
+    theme_color: "#22321A"
