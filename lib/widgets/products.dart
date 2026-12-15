@@ -153,21 +153,32 @@ class ProductCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Text(
-                    p.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      letterSpacing: -.4,
-                      height: 1.18,
+                  LayoutBuilder(
+                    builder: (context, box) => ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: box.maxWidth < 200
+                            ? MediaQuery.textScalerOf(context).scale(16) * 2.4
+                            : 0,
+                      ),
+                      child: Text(
+                        p.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          letterSpacing: -.4,
+                          height: 1.18,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
                     p.isService
-                        ? '${p.name} · ${p.city}'
+                        ? (MediaQuery.sizeOf(context).width < 490
+                              ? p.name
+                              : '${p.name} · ${p.city}')
                         : 'Техника для событий',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
