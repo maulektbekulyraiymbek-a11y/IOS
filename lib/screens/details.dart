@@ -1,3 +1,5 @@
+import '../widgets/gallery.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -28,7 +30,7 @@ class Details extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                  child: AspectRatio(aspectRatio: 1.75, child: ProductPhoto(p)),
+                  child: AspectRatio(aspectRatio: 1.75, child: Gallery(p)),
                 ),
                 const SizedBox(height: 22),
                 Wrap(
@@ -66,7 +68,7 @@ class Details extends StatelessWidget {
                       fontSize: 20,
                     ),
                   ),
-                  Text('${p.city}   •   Опыт в годах — ${p.years}'),
+                  Text('${p.city}   •   Опыт работы — ${p.years} г.'),
                   const SizedBox(height: 12),
                   Text(
                     p.events,
