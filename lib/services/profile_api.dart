@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/product.dart';
@@ -11,8 +12,11 @@ class ProfileApi {
   final http.Client client;
   final LocalStorage storage;
   static const address = String.fromEnvironment('PROFILE_API');
-  static bool get enabled => address.isNotEmpty;
-  Uri get url => Uri.base.resolve(address);
+  // The packaged local Python server can opt into directory mode without a rebuild.
+  static bool get enabled => address.isNotEmpty || (kIsWeb &&
+      const {'127.0.0.1','localhost'}.contains(Uri.base.host) &&
+      Uri.base.queryParameters['directory']=='1');
+  Uri get url => Uri.base.resolve(address.isEmpty?'/api/profiles':address);
   Future<List<Product>> list() async {
     final res = await client.get(url).timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) throw const FormatException();

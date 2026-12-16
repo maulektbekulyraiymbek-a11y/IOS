@@ -15,9 +15,10 @@ class ProfileForm extends StatefulWidget {
 class _ProfileFormState extends State<ProfileForm> {
   final form = GlobalKey<FormState>();
   late final Product? previous = context.read<EventlyStore>().mine;
-  late Product role = services.firstWhere(
+  final roles = {for (final p in services) p.title: p}.values;
+  late Product role = roles.firstWhere(
     (s) => s.title == previous?.title,
-    orElse: () => services.first,
+    orElse: () => roles.first,
   );
   final fields = <String, String>{};
   bool busy = false;
@@ -133,7 +134,7 @@ class _ProfileFormState extends State<ProfileForm> {
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    for (final p in services)
+                    for (final p in roles)
                       DropdownMenuItem(value: p, child: Text(p.title)),
                   ],
                   onChanged: (v) => setState(() => role = v!),

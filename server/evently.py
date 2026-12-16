@@ -81,4 +81,4 @@ if __name__ == "__main__":
     with sqlite3.connect(DB) as connection:
         connection.execute("CREATE TABLE IF NOT EXISTS profiles("
                            "id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT UNIQUE, body TEXT)")
-    ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "3000"))), Handler).serve_forever()
+    ThreadingHTTPServer((os.getenv("EVENTLY_HOST", "127.0.0.1"), int(os.getenv("PORT", "3000"))), Handler).serve_forever()

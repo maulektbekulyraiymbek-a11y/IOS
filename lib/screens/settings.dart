@@ -54,7 +54,7 @@ class _SettingsState extends State<Settings> {
   @override
   Widget build(BuildContext context) {
     final dark = context.select<EventlyStore, bool>((s) => s.dark);
-    return ListView(
+    return CenterColumn(width:650,child:ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const Text('Настройки', style: heading),
@@ -70,7 +70,9 @@ class _SettingsState extends State<Settings> {
           'Личная заметка',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 7),
+        const Text('Сохраняется на этом устройстве. Можно записать пожелания к программе или уточнения для команды.'),
+        const SizedBox(height: 16),
         if (failed)
           TextButton(
             onPressed: load,
@@ -94,6 +96,6 @@ class _SettingsState extends State<Settings> {
           ),
         ],
       ],
-    );
+    ));
   }
 }
