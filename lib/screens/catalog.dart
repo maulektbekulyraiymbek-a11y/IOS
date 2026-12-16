@@ -77,12 +77,13 @@ class CatalogState extends State<Catalog> {
     setState(() => query = input.text.trim());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = listing.currentContext;
-      if (target != null)
+      if (target != null) {
         Scrollable.ensureVisible(
           target,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOut,
         );
+      }
     });
   }
 
@@ -112,8 +113,9 @@ class CatalogState extends State<Catalog> {
             .toSet()
             .toList()
           ..sort();
-    if (filters.city != null && !cities.contains(filters.city))
+    if (filters.city != null && !cities.contains(filters.city)) {
       cities.add(filters.city!);
+    }
     final colors = Theme.of(context).colorScheme;
     final w = MediaQuery.sizeOf(context).width;
     final small = w < 700;

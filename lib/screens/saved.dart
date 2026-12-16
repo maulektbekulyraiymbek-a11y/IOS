@@ -75,10 +75,11 @@ class Saved extends StatelessWidget {
                     await Clipboard.setData(
                       ClipboardData(text: estimate.summary),
                     );
-                    if (context.mounted)
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Смета скопирована')),
                       );
+                    }
                   },
                   icon: const Icon(Icons.copy_rounded, size: 19),
                   label: const Text('Скопировать смету'),
