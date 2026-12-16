@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/evently_store.dart';
-import '../widgets/products.dart';
+import '../widgets/brand.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});

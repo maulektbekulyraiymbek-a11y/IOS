@@ -114,9 +114,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Ведущий мероприятий'));
+      await tester.ensureVisible(find.text('Арман Садыков'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ведущий мероприятий'));
+      await tester.tap(find.text('Арман Садыков'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Добавить в подборку'));
       await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
       expect(find.text('1'), findsOneWidget);
       await tester.tap(find.text('Подборка'));
       await tester.pumpAndSettle();
-      expect(find.text('Ведущий мероприятий'), findsOneWidget);
+      expect(find.text('Арман Садыков'), findsOneWidget);
       await tester.tap(find.byTooltip('Убрать из подборки'));
       await tester.pumpAndSettle();
       expect(find.text('Открыть каталог'), findsOneWidget);
@@ -139,10 +139,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '  мобилог ');
       await tester.pump(const Duration(milliseconds: 299));
-      expect(find.text('Ведущий мероприятий'), findsOneWidget);
+      expect(find.text('Арман Садыков'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 2));
       expect(find.text('Мобилограф'), findsOneWidget);
-      expect(find.text('Ведущий мероприятий'), findsNothing);
+      expect(find.text('Арман Садыков'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

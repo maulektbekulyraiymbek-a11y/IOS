@@ -7,7 +7,7 @@ import 'services/catalog_api.dart';
 import 'services/local_storage.dart';
 import 'services/profile_api.dart';
 import 'screens/shell.dart';
-import 'widgets/products.dart';
+import 'widgets/brand.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,42 +27,6 @@ Future<void> main() async {
 
 class Evently extends StatelessWidget {
   const Evently({super.key});
-  ThemeData theme(bool dark) {
-    final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xff779644),
-      brightness: dark ? Brightness.dark : Brightness.light,
-      surface: dark ? const Color(0xff23261e) : Colors.white,
-    );
-    final bg = dark ? const Color(0xff191b16) : const Color(0xfff6f5f0);
-    return ThemeData(
-      fontFamily: 'Golos',
-      colorScheme: colors,
-      scaffoldBackgroundColor: bg,
-      appBarTheme: AppBarTheme(backgroundColor: bg),
-      navigationBarTheme: NavigationBarThemeData(
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? ink
-                : colors.onSurface,
-          ),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          backgroundColor: lime,
-          foregroundColor: ink,
-          textStyle: const TextStyle(
-            fontFamily: 'Golos',
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final dark = context.select<EventlyStore, bool>((s) => s.dark);
@@ -72,8 +36,8 @@ class Evently extends StatelessWidget {
       supportedLocales: const [Locale('ru')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: theme(false),
-      darkTheme: theme(true),
+      theme: eventTheme(false),
+      darkTheme: eventTheme(true),
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       home: const Shell(),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/product.dart';
 import 'products.dart';
+import 'brand.dart';
 
 class Gallery extends StatefulWidget {
   const Gallery(this.product, {super.key});
@@ -23,15 +24,11 @@ class _GalleryState extends State<Gallery> {
   Widget build(BuildContext context) {
     final p = widget.product;
     if (!p.isService || p.contact.isNotEmpty) return ProductPhoto(p);
-    final more = switch (p.image) {
-      'present' => ['speech', 'host'],
-      'photo' => ['lens', 'welcome'],
-      'dj' => ['show', 'party'],
-      'host' => ['welcome', 'stage'],
-      'video' => ['stage', 'speech'],
-      'social' => ['party', 'show'],
-      'model' => ['welcome', 'party'],
-      _ => ['host', 'speech'],
+    final more = switch(p.id){
+       1001=>['present','stagehost'],1002=>['wedding','lens'],1003=>['dj','party'],
+       1004=>['host','venue'],1005=>['video','stage'],1006=>['social','gala'],
+       1007=>['dancer','model'],1008=>['speech','welcome'],1009=>['singer','light'],
+       1010=>['guitar','show'],1011=>['welcome','toast'],_=>['stagehost','dance'],
     };
     return Stack(
       fit: StackFit.expand,
@@ -75,7 +72,7 @@ class _GalleryState extends State<Gallery> {
                   width: i == page ? 22 : 7,
                   height: 7,
                   decoration: BoxDecoration(
-                    color: i == page ? lime : Colors.white70,
+                    color: i == page ? sun : Colors.white70,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),

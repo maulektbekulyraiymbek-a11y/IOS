@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../models/product.dart';
 import '../providers/evently_store.dart';
-import '../widgets/products.dart';
+import '../widgets/brand.dart';
 
 void openDetails(BuildContext context, Product product) {
   Navigator.of(context)

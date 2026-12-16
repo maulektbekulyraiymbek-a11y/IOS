@@ -47,13 +47,19 @@ void main() {
         ChangeNotifierProvider.value(value: store, child: const Evently()),
       );
       await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Арман Садыков'), findsOneWidget);
+      await tester.tap(find.text('Оборудование'));
+      await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       first.complete(http.Response('', 503));
       await tester.pumpAndSettle();
-      expect(find.text('Ведущий мероприятий'), findsOneWidget);
+      expect(find.text('Повторить'),findsOneWidget);
+      await tester.tap(find.text('Специалисты'));
+      await tester.pumpAndSettle();
+      expect(find.text('Арман Садыков'),findsOneWidget);
       await tester.tap(find.text('Оборудование'));
       await tester.pumpAndSettle();
-      expect(find.text('Ведущий мероприятий'), findsNothing);
+      expect(find.text('Арман Садыков'), findsNothing);
       await tester.tap(find.text('Повторить'));
       await tester.pumpAndSettle();
       expect(find.text('Monopod'), findsOneWidget);
