@@ -24,11 +24,19 @@ class _GalleryState extends State<Gallery> {
   Widget build(BuildContext context) {
     final p = widget.product;
     if (!p.isService || p.contact.isNotEmpty) return ProductPhoto(p);
-    final more = switch(p.id){
-       1001=>['present','stagehost'],1002=>['wedding','lens'],1003=>['dj','party'],
-       1004=>['host','venue'],1005=>['video','stage'],1006=>['social','gala'],
-       1007=>['dancer','model'],1008=>['speech','welcome'],1009=>['singer','light'],
-       1010=>['guitar','show'],1011=>['welcome','toast'],_=>['stagehost','dance'],
+    final more = switch (p.id) {
+      1001 => ['present', 'stagehost'],
+      1002 => ['wedding', 'lens'],
+      1003 => ['dj', 'party'],
+      1004 => ['host', 'venue'],
+      1005 => ['video', 'stage'],
+      1006 => ['social', 'gala'],
+      1007 => ['dancer', 'model'],
+      1008 => ['speech', 'welcome'],
+      1009 => ['singer', 'light'],
+      1010 => ['guitar', 'show'],
+      1011 => ['welcome', 'toast'],
+      _ => ['stagehost', 'dance'],
     };
     return Stack(
       fit: StackFit.expand,

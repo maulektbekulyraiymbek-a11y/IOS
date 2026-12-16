@@ -13,10 +13,12 @@ class ProfileApi {
   final LocalStorage storage;
   static const address = String.fromEnvironment('PROFILE_API');
   // The packaged local Python server can opt into directory mode without a rebuild.
-  static bool get enabled => address.isNotEmpty || (kIsWeb &&
-      const {'127.0.0.1','localhost'}.contains(Uri.base.host) &&
-      Uri.base.queryParameters['directory']=='1');
-  Uri get url => Uri.base.resolve(address.isEmpty?'/api/profiles':address);
+  static bool get enabled =>
+      address.isNotEmpty ||
+      (kIsWeb &&
+          const {'127.0.0.1', 'localhost'}.contains(Uri.base.host) &&
+          Uri.base.queryParameters['directory'] == '1');
+  Uri get url => Uri.base.resolve(address.isEmpty ? '/api/profiles' : address);
   Future<List<Product>> list() async {
     final res = await client.get(url).timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) throw const FormatException();

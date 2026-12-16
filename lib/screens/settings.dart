@@ -54,48 +54,53 @@ class _SettingsState extends State<Settings> {
   @override
   Widget build(BuildContext context) {
     final dark = context.select<EventlyStore, bool>((s) => s.dark);
-    return CenterColumn(width:650,child:ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('Настройки', style: heading),
-        const SizedBox(height: 20),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Тёмная тема'),
-          value: dark,
-          onChanged: context.read<EventlyStore>().setDark,
-        ),
-        const Divider(height: 32),
-        const Text(
-          'Личная заметка',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 7),
-        const Text('Сохраняется на этом устройстве. Можно записать пожелания к программе или уточнения для команды.'),
-        const SizedBox(height: 16),
-        if (failed)
-          TextButton(
-            onPressed: load,
-            child: const Text('Не удалось прочитать заметку. Повторить'),
-          )
-        else ...[
-          TextField(
-            controller: controller,
-            enabled: !busy,
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 600,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: 'Что важно учесть при подготовке?',
+    return CenterColumn(
+      width: 650,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('Настройки', style: heading),
+          const SizedBox(height: 20),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Тёмная тема'),
+            value: dark,
+            onChanged: context.read<EventlyStore>().setDark,
+          ),
+          const Divider(height: 32),
+          const Text(
+            'Личная заметка',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 7),
+          const Text(
+            'Сохраняется на этом устройстве. Можно записать пожелания к программе или уточнения для команды.',
+          ),
+          const SizedBox(height: 16),
+          if (failed)
+            TextButton(
+              onPressed: load,
+              child: const Text('Не удалось прочитать заметку. Повторить'),
+            )
+          else ...[
+            TextField(
+              controller: controller,
+              enabled: !busy,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 600,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'Что важно учесть при подготовке?',
+              ),
             ),
-          ),
-          FilledButton(
-            onPressed: busy ? null : save,
-            child: const Text('Сохранить заметку'),
-          ),
+            FilledButton(
+              onPressed: busy ? null : save,
+              child: const Text('Сохранить заметку'),
+            ),
+          ],
         ],
-      ],
-    ));
+      ),
+    );
   }
 }

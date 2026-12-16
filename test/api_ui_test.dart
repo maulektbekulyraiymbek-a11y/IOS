@@ -53,10 +53,10 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       first.complete(http.Response('', 503));
       await tester.pumpAndSettle();
-      expect(find.text('Повторить'),findsOneWidget);
+      expect(find.text('Повторить'), findsOneWidget);
       await tester.tap(find.text('Специалисты'));
       await tester.pumpAndSettle();
-      expect(find.text('Арман Садыков'),findsOneWidget);
+      expect(find.text('Арман Садыков'), findsOneWidget);
       await tester.tap(find.text('Оборудование'));
       await tester.pumpAndSettle();
       expect(find.text('Арман Садыков'), findsNothing);
