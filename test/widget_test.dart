@@ -118,6 +118,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Арман Садыков'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Добавить в подборку'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Добавить в подборку'));
       await tester.pumpAndSettle();
       expect(store.savedCount, 1);

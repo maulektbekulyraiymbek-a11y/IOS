@@ -86,7 +86,7 @@ class CatalogState extends State<Catalog>{
      Masthead(search:EventSearch(controller:input,search:search,submit:submit,cities:cities,selection:filters,change:change)),
      SizedBox(height:small?21:32),
      Row(key:listing,children:[
-       Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+       Expanded(child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Row(mainAxisSize:MainAxisSize.min,children:[
          for(final isGear in [false,true])Padding(padding:EdgeInsets.only(right:small?15:26),child:InkWell(
            onTap:()=>change(filters.withRole(isGear?'Оборудование':null)),
            child:Text(isGear?'Оборудование':'Специалисты',style:heading.copyWith(
@@ -101,7 +101,7 @@ class CatalogState extends State<Catalog>{
        if(gear)IconButton(tooltip:'Обновить',onPressed:store.refresh,icon:const Icon(Icons.refresh_rounded)),
        if(small) IconButton(tooltip:'Фильтры',onPressed:()=>filter(cities),
           icon:Badge(isLabelVisible:active,backgroundColor:violet,child:const Icon(Icons.tune_rounded)))
-       else OutlinedButton.icon(onPressed:()=>filter(cities),icon:const Icon(Icons.tune_rounded,size:19),label:Text(active?'Фильтры · ${filters.filterCount}':'Фильтры')),
+       else OutlinedButton.icon(onPressed:()=>filter(cities),icon:const Icon(Icons.tune_rounded,size:19),label:Text(filters.filterCount>0?'Фильтры · ${filters.filterCount}':'Фильтры')),
      ]),
      if(!gear)...[
        SizedBox(height:small?8:17),

@@ -11,11 +11,11 @@ class Masthead extends StatelessWidget {
     final w=c.maxWidth;
     final mobile=w<720;
     final pad=mobile?(w<335?14.0:20.0):w*.042;
-    final width=mobile?w*.62:w*.51;
-    final art=mobile?w*.46:w*.43;
+    final width=mobile?w*.542:w*.51;
+    final art=mobile?w*.414:w*.43;
     final h=mobile?(w*.31).clamp(102.0,154.0):(w*.261).clamp(240.0,330.0);
     return ClipRRect(borderRadius:BorderRadius.circular(mobile?22:30),child:ColoredBox(color:violet,child:Stack(children:[
-      Positioned(right:mobile?-art*.16:art*.017,top:mobile?0:0,width:art,height:h,
+      Positioned(right:mobile?-art*.095:art*.017,top:0,width:art,height:h,
         child:const ExcludeSemantics(child:FittedBox(fit:BoxFit.contain,child:_Party()))),
       Padding(padding:EdgeInsets.symmetric(horizontal:pad),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
        SizedBox(height:mobile?h:null,width:width,child:Padding(
@@ -69,7 +69,6 @@ class _Sticker extends CustomPainter {
     if(i==0){path.moveTo(x,y);}else{path.lineTo(x,y);}
   }
   path.close();
-  c.drawShadow(path, const Color(0xff191024),4,false);
   c.drawPath(path, Paint()..color=sun);
   final p=Paint()..color=ink;
   for(double x in [41.0,61.0]) {c.drawOval(Rect.fromCenter(center:Offset(x,40),width:7,height:17),p);}
