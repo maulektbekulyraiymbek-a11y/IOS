@@ -9,9 +9,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = Path(os.getenv("EVENTLY_DB", ROOT / "profiles.sqlite3"))
-ROLES = {"Ведущий мероприятий": "present", "Event-фотограф": "photo",
-         "DJ и музыкальный сет": "dj", "Организатор мероприятий": "host",
-         "Видеограф": "video", "Мобилограф": "social", "Модель": "model", "Хостес": "welcome"}
+ROLES = {"Ведущий мероприятий": "present", "Фотограф": "photo",
+         "Диджей": "dj", "Организатор мероприятий": "host",
+         "Видеограф": "video", "Мобилограф": "social", "Модель": "model", "Хостес": "welcome", "Вокалистка": "singer", "Кавер-группа": "guitar"}
 
 
 def validate(data):

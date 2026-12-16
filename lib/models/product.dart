@@ -26,9 +26,21 @@ class Product {
   String get formattedPrice => isService
       ? '${NumberFormat.decimalPattern("ru").format(price)} ₸'
       : '\$${price.toStringAsFixed(2)}';
-  bool matches(String query) => '$title $name $city $events $description'
-      .toLowerCase()
-      .contains(query.trim().toLowerCase());
+  String get portrait => switch(id) {
+    1001=>'mc',1002=>'photographer',1003=>'mix',1004=>'coordinator',
+    1005=>'film',1006=>'phone',1007=>'fashion',1008=>'guest',
+    1009=>'sing',1010=>'music',1011=>'organizer',1012=>'weddingman',
+    _=>image,
+  };
+  String get experience {
+    final suffix=years%100>=11&&years%100<=14?'лет':switch(years%10){1=>'год',2||3||4=>'года',_=>'лет'};
+    return '$years $suffix';
+  }
+  bool matches(String query) {
+    final words = query.toLowerCase().trim().split(RegExp(r'\s+'));
+    final text = '$title $name $city $events $description ${image=='dj'?'диджей ди-джей':''}'.toLowerCase();
+    return words.every(text.contains);
+  }
 
   factory Product.fromJson(Map<String, Object?> json) => Product(
     json['id'] as int,
